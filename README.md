@@ -1,21 +1,18 @@
 # Garuda FC vs Komodo FC — 5-a-side Soccer
 
-[![make.fun · best-soccer-game-20261207-1600](https://make.fun/badge/best-soccer-game-20261207-1600.svg)](https://make.fun/bounty/best-soccer-game-20261207-1600?utm_source=github&utm_medium=readme&utm_campaign=best-soccer-game-20261207-1600)
-[![rank](https://make.fun/badge/best-soccer-game-20261207-1600/tovant28-gif/garuda-soccer/rank.svg)](https://make.fun/bounty/best-soccer-game-20261207-1600/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-soccer-game-20261207-1600)
-[![reward](https://make.fun/badge/best-soccer-game-20261207-1600/tovant28-gif/garuda-soccer/reward.svg)](https://make.fun/bounty/best-soccer-game-20261207-1600?utm_source=github&utm_medium=readme&utm_campaign=best-soccer-game-20261207-1600)
-
-An original soccer game built for the make.fun bounty
-**“Make the best soccer game”**
-(https://make.fun/bounty/best-soccer-game-20261207-1600).
-
-**Reward:** $100 total (1st $20, down to 50th $1) · **Ends:** Tue 8 Dec 2026,
-16:00 UTC (23:00 WIB).
-
 Original 2D top-down 5-a-side soccer game: Garuda FC (red) vs Komodo FC
 (blue), vanilla canvas + JavaScript, no libraries, no assets, no network
 requests. Every sound is synthesised with WebAudio. A 3-minute match, a
 goal celebration, and a full-time screen with match stats and your best
 Garuda goal tally for this browser.
+
+What makes it play like soccer, not pinball: teammates make forward runs
+and show for passes, passes lead the receiver into space, defenders cut
+off the dribble instead of chasing heels, the keeper rushes out to cut
+the angle when a carrier bears down, and a charged shot is a commitment —
+once you start winding up, you finish it. The keeper wears yellow so he
+reads at a glance; a hard shot leaves a trail, a kick puffs dust, a goal
+rains confetti and shakes the frame.
 
 ## Controls
 
@@ -70,6 +67,7 @@ Four deterministic scenes, reached as `?shot=<name>&seed=1`:
 | `game/src/config.js` | Every tuning number, pitch geometry, colours, teams, formation |
 | `game/src/random.js` | Seeded RNG for repeatable scenes |
 | `game/src/world.js` | Rules and state only: players, ball, AI, stamina, goals, clock |
+| `game/src/effects.js` | Kick dust, goal confetti, save sparkles, floating calls, screen shake |
 | `game/src/input.js` | Keyboard plus mouse, mapped to logical pitch coordinates |
 | `game/src/audio.js` | WebAudio synth sounds and mute |
 | `game/src/render.js` | All canvas drawing: pitch, goals, crowd, players, ball, HUD, screens |

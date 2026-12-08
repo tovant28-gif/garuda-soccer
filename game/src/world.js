@@ -206,7 +206,14 @@ export function createWorld(rng) {
       const align = (dx * facing.x + dy * facing.y) / (dist || 1);
       // Prefer a teammate ahead of the play, in the direction faced, not too far.
       const forward = (mate.x - passer.x) * TEAMS[passer.team].attack;
-      const score = align * 2 + forward / 400 - dist / BALL.passMaxRange;
+      // ...and one with room around him: a pass into space beats a pass into a crowd.
+      let nearestFoeDist = Infinity;
+      for (const foe of players) {
+        if (foe.team === passer.team) continue;
+        nearestFoeDist = Math.min(nearestFoeDist, distance(mate.x, mate.y, foe.x, foe.y));
+      }
+      const space = Math.min(nearestFoeDist, 220) / 220;
+      const score = align * 2 + forward / 400 - dist / BALL.passMaxRange + space * 0.8;
       if (score > bestScore) {
         bestScore = score;
         best = mate;
@@ -381,7 +388,7 @@ export function createWorld(rng) {
           // the ball's path crosses the keeper's line, so a save needs his
           // guess within his 30 px reach of the ball's height at the line.
           const cornerRatio = Math.abs(predicted - CENTRE.y) / GOAL_HALF;
-          player.diveTargetY = predicted + (rng.next() - 0.5) * 2 * (12 + 60 * cornerRatio);
+          player.diveTargetY = predicted + (rng.next() - 0.5) * 2 * (8 + 38 * cornerRatio);
         }
         moveToward(line + (player.team === 0 ? KEEPER.lineOffset : -KEEPER.lineOffset), player.diveTargetY);
         player.diveT = 0.25;
@@ -393,9 +400,27 @@ export function createWorld(rng) {
         moveToward(ball.x, ball.y); // loose ball near my goal: come and claim it
         return control;
       }
+      // A carrier bearing down on my goal pulls me off my line: coming out
+      // narrows the angle and gives me a chance against point-blank shots.
+      if (theyOwn && Math.abs(carrier.x - myGoal) < KEEPER.rushDist) {
+        const outX = myGoal + (player.team === 0 ? KEEPER.rushOut : -KEEPER.rushOut);
+        const guardY = clamp(carrier.y, CENTRE.y - GOAL_HALF, CENTRE.y + GOAL_HALF);
+        moveToward(outX, guardY);
+        return control;
+      }
       // Otherwise hold the line, tracking the ball's height.
       const trackY = clamp(CENTRE.y + (ball.y - CENTRE.y) * 0.35, CENTRE.y - KEEPER.trackClamp, CENTRE.y + KEEPER.trackClamp);
       moveToward(myGoal + (player.team === 0 ? KEEPER.lineOffset : -KEEPER.lineOffset), trackY);
+      return control;
+    }
+
+    if (player.charging) {
+      // Once a shot is being charged, commit to it: dropping the button the
+      // moment a defender closes in used to spray weak shots at the keeper.
+      // Finish the run, release at the planned power, and let the keeper earn it.
+      control.shootHeld = true;
+      if (player.charge >= player.aiShootAt) control.shootRelease = true;
+      moveToward(oppGoal.x, player.y < CENTRE.y ? CENTRE.y - 40 : CENTRE.y + 40);
       return control;
     }
 
@@ -404,19 +429,19 @@ export function createWorld(rng) {
       const distGoal = distance(player.x, player.y, oppGoal.x, oppGoal.y);
       const nearestFoe = nearestOpponent(player);
       const pressed = nearestFoe && distance(player.x, player.y, nearestFoe.x, nearestFoe.y) < 60;
-      if (distGoal <= SHOOT.range * 0.95 && !pressed) {
-        if (player.charge === 0) player.aiShootAt = 0.5 + rng.next() * 0.35;
+      if (distGoal <= SHOOT.range * 0.92 && !pressed) {
+        if (player.charge === 0) player.aiShootAt = 0.55 + rng.next() * 0.2;
         control.shootHeld = true;
-        if (player.charge >= player.aiShootAt) control.shootRelease = true;
         moveToward(oppGoal.x, player.y < CENTRE.y ? CENTRE.y - 40 : CENTRE.y + 40);
         return control;
       }
       if (pressed && player.passTimer <= 0) {
         // Under pressure the carrier weighs a pass, but only once in a
         // while: without the pause he would ping the ball around forever
-        // instead of dribbling or shooting.
-        player.passTimer = 0.7;
-        if (rng.next() < 0.5) {
+        // instead of dribbling or shooting. Keep the ball moving, though:
+        // a side that holds it under pressure loses it.
+        player.passTimer = 0.5;
+        if (rng.next() < 0.65) {
           control.pass = true;
           return control;
         }
@@ -426,21 +451,39 @@ export function createWorld(rng) {
     }
 
     if (weOwn) {
-      // Support: push up the pitch and show for a pass.
-      const shift = clamp((ball.x - CENTRE.x) * 0.25, -90, 130) * TEAMS[player.team].attack;
-      moveToward(player.homeX + shift, player.homeY + (ball.y - CENTRE.y) * 0.15);
+      // Support: shape the attack by role instead of drifting home.
+      // The forward crashes the box, the midfielder pushes up to the edge
+      // of it, and the far-side defender overlaps — so a pass always has
+      // somewhere dangerous to go, and the carrier is never alone.
+      const attack = TEAMS[player.team].attack;
+      const boxX = attackedLine(player.team) - attack * 250;
+      const edgeX = attackedLine(player.team) - attack * 380;
+      if (player.role === 'forward') {
+        moveToward(boxX, CENTRE.y + (ball.y - CENTRE.y) * 0.45);
+      } else if (player.role === 'midfielder') {
+        moveToward(edgeX, CENTRE.y + (ball.y - CENTRE.y) * 0.25);
+      } else if (player.role === 'defender') {
+        const farSide = (player.homeY > CENTRE.y) === (ball.y > CENTRE.y) ? 0 : 1;
+        const push = farSide ? 70 : 20;
+        moveToward(player.homeX + attack * push, player.homeY + (ball.y - CENTRE.y) * 0.15);
+      } else {
+        moveToward(player.homeX, player.homeY);
+      }
       return control;
     }
 
     if (theyOwn) {
-      // Press the carrier with the two nearest outfielders; the rest hold shape.
+      // Press the carrier with the nearest outfielder; the rest hold shape.
+      // One presser, not two: the controlled player is the second presser,
+      // so two AI pressers would leave the other side outnumbered three
+      // to one whenever the human (or the autopilot) also chases the ball.
       const rank = squad
         .filter((p) => p.role !== 'keeper')
         .map((p) => ({ p, d: distance(p.x, p.y, carrier.x, carrier.y) }))
         .sort((a, b) => a.d - b.d);
-      const pressing = rank.slice(0, 2).some((entry) => entry.p === player);
+      const pressing = rank.slice(0, 1).some((entry) => entry.p === player);
       if (pressing) {
-        moveToward(carrier.x, carrier.y, true);
+        moveToward(carrier.x + carrier.vx * 0.35, carrier.y + carrier.vy * 0.35, true);
       } else {
         moveToward(player.homeX, player.homeY + (ball.y - CENTRE.y) * 0.2);
       }

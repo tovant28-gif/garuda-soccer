@@ -17,6 +17,7 @@ import {
   createInput,
 } from './input.js';
 import { createAudio } from './audio.js';
+import { createEffects } from './effects.js';
 import {
   SCREEN_FULLTIME, SCREEN_PAUSED, SCREEN_PLAY, SCREEN_TITLE, createRenderer,
 } from './render.js';
@@ -33,7 +34,8 @@ const seed = Number.isInteger(seedParam) ? seedParam : Math.floor(Math.random() 
 const canvas = document.getElementById('game');
 const status = document.getElementById('status');
 const world = createWorld(createRandom(seed));
-const renderer = createRenderer(canvas);
+const effects = createEffects(createRandom(seed + 7));
+const renderer = createRenderer(canvas, effects);
 
 function readBest() {
   try {
@@ -148,6 +150,22 @@ function runGame() {
     if (events & EVENT_TACKLE) audio.tackle();
     if (events & EVENT_SAVE) audio.save();
     if (events & EVENT_BAR) audio.bar();
+    // The same events drive the feel layer: dust where the boot met the
+    // ball, a sparkle and a shout when the keeper gets there, a groan
+    // for the woodwork. (Goal confetti and the shake come from the
+    // renderer, which sees the celebration start.)
+    const ball = world.state.ball;
+    const speed = Math.hypot(ball.vx, ball.vy) || 1;
+    if (events & (EVENT_SHOT | EVENT_KICK)) {
+      effects.kickDust(ball.x, ball.y, ball.vx / speed, ball.vy / speed);
+    }
+    if (events & EVENT_SAVE) {
+      effects.saveSparkle(ball.x, ball.y);
+      effects.floatText(ball.x, ball.y - 44, 'SAVED!', '#fde047');
+    }
+    if (events & EVENT_BAR) {
+      effects.floatText(ball.x, ball.y - 44, 'OFF THE BAR!', '#ffffff');
+    }
   }
 
   function step(actions) {

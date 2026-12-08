@@ -4,14 +4,15 @@
 // in range) while the world's own AI runs Komodo, so the frame is what a
 // real match looks like and the same seed always gives the same frame.
 import { STEP } from './config.js';
-import { EVENT_FULLTIME, EVENT_GOAL } from './world.js';
+import { EVENT_FULLTIME, EVENT_GOAL, EVENT_SHOT } from './world.js';
 import { SCREEN_FULLTIME, SCREEN_PLAY, SCREEN_TITLE } from './render.js';
 
 const PLAY_SECONDS = 60; // the play scene is about a minute into the match
+const PLAY_SHOT_AFTER_SECONDS = 25; // ...unless a shot comes first: then catch it mid-flight
 const GOAL_LIMIT_SECONDS = 300; // how long the goal scene hunts for a real goal
 const END_LIMIT_SECONDS = 600; // the end scene plays until the final whistle
 const CELEBRATE_HOLD_SECONDS = 0.6; // stay inside the celebration for the shot
-const PASS_COOLDOWN_STEPS = 36; // 0.6 s between the autopilot's passes under pressure
+const PASS_COOLDOWN_STEPS = 90; // 1.5 s between the autopilot's passes under pressure
 
 let autopilotPassCooldown = 0;
 
@@ -47,7 +48,10 @@ function autopilot(state) {
         nearestFoe = other;
       }
     }
-    if (distGoal <= 280) {
+    // Shoot only from a good spot: close in, or with room to pick a
+    // corner. Charging from 280 out with a defender on your back is how
+    // you hand the keeper the ball — dribble past him or find a pass.
+    if (distGoal <= 220 && (nearestDist > 50 || distGoal <= 140)) {
       control.shootHeld = true;
       if (me.charge >= 0.6) control.shootRelease = true;
       moveToward(goalX, me.y < centreY ? centreY - 40 : centreY + 40);
@@ -55,8 +59,9 @@ function autopilot(state) {
     }
     // Under pressure the autopilot weighs a pass, but only once in a
     // while — without the pause it would ping the ball around forever
-    // instead of dribbling into range.
-    if (nearestFoe && nearestDist < 55 && autopilotPassCooldown <= 0) {
+    // instead of dribbling into range, and the full-time pass count
+    // would read like a training drill.
+    if (nearestFoe && nearestDist < 45 && autopilotPassCooldown <= 0) {
       autopilotPassCooldown = PASS_COOLDOWN_STEPS;
       control.pass = true;
       return control;
@@ -94,9 +99,40 @@ export function stageShot(name, world) {
 
   world.begin();
   if (name === 'play') {
-    const steps = Math.round(PLAY_SECONDS / STEP);
-    for (let i = 0; i < steps; i += 1) {
-      if (world.step(STEP, autopilot(world.state)) & EVENT_FULLTIME) break;
+    // Play until a shot comes after the opening spell, then let it fly
+    // for a beat: the frame catches the ball mid-flight, trail and all,
+    // instead of a quiet midfield pass. If no shot comes, fall back to
+    // the minute mark.
+    const minSteps = Math.round(PLAY_SHOT_AFTER_SECONDS / STEP);
+    const maxSteps = Math.round(PLAY_SECONDS / STEP);
+    let shotAt = -1;
+    for (let i = 0; i < maxSteps; i += 1) {
+      const events = world.step(STEP, autopilot(world.state));
+      if (events & EVENT_FULLTIME) break;
+      if (i >= minSteps && (events & EVENT_SHOT)) {
+        shotAt = i;
+        break;
+      }
+    }
+    if (shotAt >= 0) {
+      const flySteps = Math.round(0.35 / STEP);
+      for (let i = 0; i < flySteps; i += 1) {
+        if (world.step(STEP, autopilot(world.state)) & EVENT_FULLTIME) break;
+      }
+      // If that shot went in, the frame would be a goal banner — and the
+      // goal scene already owns that moment. Play through the celebration
+      // and the kickoff, then take a clean mid-match frame instead.
+      if (world.state.phase === 'celebrate') {
+        const limit = Math.round(6 / STEP);
+        for (let i = 0; i < limit; i += 1) {
+          world.step(STEP, autopilot(world.state));
+          if (world.state.phase === 'live') break;
+        }
+        const settleSteps = Math.round(2 / STEP);
+        for (let i = 0; i < settleSteps; i += 1) {
+          if (world.step(STEP, autopilot(world.state)) & EVENT_FULLTIME) break;
+        }
+      }
     }
     return { screen: SCREEN_PLAY, best: 0 };
   }

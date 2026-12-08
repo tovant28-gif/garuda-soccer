@@ -32,6 +32,8 @@ export const COLOURS = {
   crowd: ['#f4d35e', '#ee964b', '#e4572e', '#17c3b2', '#f7f7f7', '#ff6b9d', '#8ac926', '#a06cd5', '#f2a541', '#4cc9f0'],
   ball: '#f8fafc',
   ballSpot: '#1e293b',
+  keeper: '#facc15', // keepers wear yellow so they read at a glance
+  keeperDark: '#854d0e',
   controlRing: '#ffd60a',
   staminaBg: 'rgba(0,0,0,0.55)',
   staminaFill: '#4ade80',
@@ -95,15 +97,15 @@ export const STAMINA = {
 };
 
 export const BALL = {
-  radius: 9,
+  radius: 10,
   passSpeed: 560,
   passMinSpeed: 380,
-  passLead: 0.35, // seconds of the receiver's run to aim ahead by
+  passLead: 0.5, // seconds of the receiver's run to aim ahead by: passes lead into space
   passMaxRange: 560,
   shotBase: 640,
   shotCharge: 460, // extra speed at full charge
-  liftBase: 120,
-  liftCharge: 280, // extra lift at full charge
+  liftBase: 100,
+  liftCharge: 190, // extra lift at full charge: charged shots stay under the bar from range
   gravity: 520, // pulls a lifted ball back to the grass
   friction: 240, // rolling deceleration, px/s^2, while the ball is on the grass
   drag: 0.12, // proportional drag, per second
@@ -114,14 +116,14 @@ export const BALL = {
 };
 
 export const SHOOT = {
-  range: 300, // shots only charge within this distance of the goal
-  fullCharge: 0.85, // seconds of holding to reach full power
+  range: 280, // shots only charge within this distance of the goal
+  fullCharge: 1.0, // seconds of holding to reach full power: long enough to be tackled mid-charge
 };
 
 export const TACKLE = {
   range: 24,
-  interval: 0.35, // seconds between attempts while in range
-  success: 0.5,
+  interval: 0.4, // seconds between attempts while in range
+  success: 0.45, // dribbling past a defender is possible, not a coin flip every step
 };
 
 export const KEEPER = {
@@ -129,10 +131,12 @@ export const KEEPER = {
   parryChance: 0.45, // very hard shots are parried loose this often
   hardSpeed: 950, // above this a shot counts as very hard
   lineOffset: 26, // how far off his goal line the keeper stands
-  trackClamp: 62, // how far along the line he tracks the ball
+  trackClamp: 58, // how far along the line he tracks the ball
+  rushDist: 150, // an opponent carrier this close to my goal pulls me off my line
+  rushOut: 40, // how far off the line I come to cut the angle down
 };
 
-export const PLAYER_RADIUS = 15;
+export const PLAYER_RADIUS = 16; // big enough to read the shirt number at a glance
 export const CONTROL_SWITCH_DELAY = 0.25; // seconds before control may switch again
 
 // Buttons drawn by the renderer; main.js tests clicks against these rects.
